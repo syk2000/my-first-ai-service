@@ -557,9 +557,10 @@ function answer(utterance, blockName) {
   let typed = null;
   // 미니어처 플랜지형(F681ZZ · MF63 · LF-630 · FL693)·실드형(681ZZ) → 기본 줄, 두께 B1 (홈페이지 규격 찾기와 같은 규칙)
   let miniV = null;
-  if (query.kind === "model" && !rows.some((r) => isName(r, norm(cleaned)))) {
+  const litU = (x) => String(x || "").toUpperCase().replace(/\s+/g, "");
+  if (query.kind === "model" && !rows.some((r) => [r.m, ...String(r.m).split(" · ")].some((t) => litU(t) === litU(cleaned)))) {
     miniV = load().specMiniVariant(load().SPEC_DATA, cleaned);
-    if (miniV) rows = miniV;
+    if (miniV) rows = dedupe(miniV.concat(rows.filter((r) => isName(r, norm(cleaned)))));
   }
   if (query.kind === "model" && !miniV && !rows.some((r) => isName(r, norm(cleaned)))) {
     const st = stripSuffix(cleaned);
@@ -581,7 +582,7 @@ function answer(utterance, blockName) {
     if (swRows.length) { rows = swRows; query = { kind: "model", q: sw }; }
   }
   // 미니어처 볼 베어링처럼 메이커별 형번을 한 줄에 적은 표는 같은 줄의 다른 메이커 형번도 함께 (676A = MR106 = L-1060)
-  if (query.kind === "model" && rows.length) rows = dedupe(load().specSameSize(load().SPEC_DATA, rows));
+  if (query.kind === "model" && rows.length && !miniV) rows = dedupe(load().specSameSize(load().SPEC_DATA, rows));
   if (sealType && rows.length) {
     const r = rows[0], dims = `${r.d}×${r.D}×${r.h}`;
     typed = { base: `오일씰 ${dims}`, full: `오일씰 ${sealType} ${dims}` };
