@@ -40,6 +40,10 @@ function groupRank(r) {
   return i < 0 ? 99 : i;
 }
 
+// 한 줄에 여러 이름을 적은 형번(MR63 · 673 · L-630)은 이름마다 따로 비교
+const names = (r) => { const all = norm(r.m); const t = String(r.m).includes(" · ") ? String(r.m).split(" · ").map(norm) : []; return [all, ...t]; };
+const isName = (r, x) => names(r).includes(x);
+
 function search(query) {
   const { SPEC_DATA } = load();
   const near = (v, x) => x === null || (v !== null && v !== undefined && Math.abs(v - x) < TOLERANCE);
@@ -53,7 +57,7 @@ function search(query) {
   // 정확히 같은 형번 → 앞부분 일치 → 나머지 순
   // 띄어쓰기만 다른 똑같은 표기(R14ZZ)를 정규화로만 같은 표기(R1-4ZZ)보다 앞에
   const lit = (s) => String(s || "").toUpperCase().replace(/\s+/g, "");
-  const rank = (r) => (lit(r.m) === lit(query.q) ? -1 : norm(r.m) === q ? 0 : norm(r.m).startsWith(q) ? 1 : 2);
+  const rank = (r) => (lit(r.m) === lit(query.q) || String(r.m).split(" · ").some((t) => lit(t) === lit(query.q)) ? -1 : isName(r, q) ? 0 : names(r).some((x) => x.startsWith(q)) ? 1 : 2);
   return hits.sort((a, b) => rank(a) - rank(b) || groupRank(a) - groupRank(b));
 }
 
@@ -92,7 +96,7 @@ const needsShield = (r) => SHIELD_CATS[r.c] && !hasShield(String(r.m));
 function shieldItem(item) {
   if (!item) return false;
   const n = norm(item);
-  return load().SPEC_DATA.some((r) => norm(r.m) === n && needsShield(r));
+  return load().SPEC_DATA.some((r) => isName(r, n) && needsShield(r));
 }
 
 // 손님 말에 들어 있는 품목 이름 → [찾을 때 뗄 말, 분류(r.c) 조건, 안내용 이름, (품목 이름만 왔을 때 찾을 말)]
@@ -508,7 +512,7 @@ function answer(utterance, blockName) {
   if (sealType) rows = rows.filter((r) => /^oilseal/.test(r.p));
   let note = "";
   // 숫자만 붙여 쓴 경우: 그 숫자로 시작하는 형번이 없으면 치수로 나눠서 찾아봄 (2548 → 25×48)
-  if (query.kind === "model" && /^\d{3,8}$/.test(cleaned) && !rows.some((r) => norm(r.m).startsWith(cleaned))) {
+  if (query.kind === "model" && /^\d{3,8}$/.test(cleaned) && !rows.some((r) => names(r).some((x) => x.startsWith(cleaned)))) {
     const tries = splitDims(cleaned);
     if (tries.length === 1) {
       ({ q: query, rows } = tries[0]);
@@ -545,18 +549,24 @@ function answer(utterance, blockName) {
     const parts = cleaned.split(/[\s,]+/).filter((p) => p.length >= 2);
     const found = parts.flatMap((p) => {
       const q = norm(p);
-      return dedupe(search({ kind: "model", q: p })).filter((r) => norm(r.m) === q).slice(0, 2);
+      return dedupe(search({ kind: "model", q: p })).filter((r) => isName(r, q)).slice(0, 2);
     });
     if (found.length) { rows = found; query = { kind: "model", q: cleaned }; note = `보내 주신 형번 ${parts.length}개 중 등록된 규격을 모았어요.\n`; }
   }
   // "6205ZZ", "6205-2RS"처럼 실드·틈새 표기가 붙어 정확한 형번이 없으면 표기를 떼고 기본 형번으로 찾음
   let typed = null;
-  if (query.kind === "model" && !rows.some((r) => norm(r.m) === norm(cleaned))) {
+  // 미니어처 플랜지형(F681ZZ · MF63 · LF-630 · FL693)·실드형(681ZZ) → 기본 줄, 두께 B1 (홈페이지 규격 찾기와 같은 규칙)
+  let miniV = null;
+  if (query.kind === "model" && !rows.some((r) => isName(r, norm(cleaned)))) {
+    miniV = load().specMiniVariant(load().SPEC_DATA, cleaned);
+    if (miniV) rows = miniV;
+  }
+  if (query.kind === "model" && !miniV && !rows.some((r) => isName(r, norm(cleaned)))) {
     const st = stripSuffix(cleaned);
     if (st) {
-      let baseRows = dedupe(search({ kind: "model", q: st.base })).filter((r) => norm(r.m) === norm(st.base));
+      let baseRows = dedupe(search({ kind: "model", q: st.base })).filter((r) => isName(r, norm(st.base)));
       // 676ZZ → 676이 없으면 표의 NSK 표기 676A·681X처럼 끝에 A·X가 붙은 형번 (홈페이지 규격 찾기와 같은 규칙)
-      if (!baseRows.length) baseRows = dedupe(search({ kind: "model", q: st.base })).filter((r) => [norm(st.base) + "A", norm(st.base) + "X"].includes(norm(r.m)));
+      if (!baseRows.length) baseRows = dedupe(search({ kind: "model", q: st.base })).filter((r) => isName(r, norm(st.base) + "A") || isName(r, norm(st.base) + "X"));
       if (baseRows.length) {
         rows = baseRows;
         typed = { base: st.base, full: cleaned.trim() };
@@ -565,9 +575,9 @@ function answer(utterance, blockName) {
     }
   }
   // 인발 슬리브: AH240/600 ↔ AHX240/600 처럼 X 유무만 다르게 적은 경우 (홈페이지 규격 찾기와 같은 규칙)
-  if (query.kind === "model" && /^\s*AHX?\s*\d/i.test(cleaned) && !rows.some((r) => norm(r.m) === norm(cleaned))) {
+  if (query.kind === "model" && /^\s*AHX?\s*\d/i.test(cleaned) && !rows.some((r) => isName(r, norm(cleaned)))) {
     const sw = cleaned.replace(/^(\s*AH)(X?)/i, (m0, p, x) => p + (x ? "" : "X"));
-    const swRows = dedupe(search({ kind: "model", q: sw })).filter((r) => norm(r.m) === norm(sw));
+    const swRows = dedupe(search({ kind: "model", q: sw })).filter((r) => isName(r, norm(sw)));
     if (swRows.length) { rows = swRows; query = { kind: "model", q: sw }; }
   }
   // 미니어처 볼 베어링처럼 메이커별 형번을 한 줄에 적은 표는 같은 줄의 다른 메이커 형번도 함께 (676A = MR106 = L-1060)
@@ -639,7 +649,7 @@ function showResults(rows, query, note, q, isApprox, typed, qty) {
   });
   const cards = rows.slice(0, MAX_CARDS).map((r) => {
     // 손님이 "6205ZZ"처럼 실드까지 적었으면 그 형번 그대로 양식에 넣음
-    const name = typed && norm(r.m) === norm(typed.base) ? typed.full : cardName(r);
+    const name = typed && isName(r, norm(typed.base)) ? typed.full : cardName(r);
     // 볼 베어링 실드 형식은 카드에서 묻지 않고, 양식 안내에서 비고에 적도록 함(오일씰 형식과 같은 방식)
     const btn = (kind) => ({ action: "message", label: kind + " 문의", messageText: `${kind} 문의: ${name}` + (qty ? ` | 수량 ${qty}` : "") });
     return {
