@@ -41,7 +41,7 @@ function groupRank(r) {
 }
 
 // 한 줄에 여러 이름을 적은 형번(MR63 · 673 · L-630)은 이름마다 따로 비교
-const names = (r) => { const all = norm(r.m); const t = String(r.m).includes(" · ") ? String(r.m).split(" · ").map(norm) : []; return [all, ...t]; };
+const names = (r) => [norm(r.m), ...load().specTokKeys(r).map(norm)];
 const isName = (r, x) => names(r).includes(x);
 
 function search(query) {

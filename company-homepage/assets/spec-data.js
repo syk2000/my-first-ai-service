@@ -190,7 +190,7 @@ function specFindModel(rows, q, alt) {
     if (r.__n === undefined) r.__n = specNorm(r.m);
     var k = [r.__n];
     // 한 줄에 여러 이름을 적은 형번(MR63 · 673 · L-630, AXK1024 · NTB1024)은 이름마다 따로 비교
-    if (String(r.m).indexOf(" · ") > 0) String(r.m).split(" · ").forEach(function (t) { var x = specNorm(t); if (k.indexOf(x) < 0) k.push(x); });
+    specTokKeys(r).forEach(function (x) { if (k.indexOf(x) < 0) k.push(x); });
     if (alt) { var x = specNorm(alt(r.m)); if (x !== r.__n) k.push(x); }
     return k;
   };
@@ -241,12 +241,50 @@ function specFindModel(rows, q, alt) {
   return specSameSize(rows, scored.map(function (s) { return s[2]; }));
 }
 
+// 미니어처 NMB 형번(L-1040 · R-1030)은 시장에서 L-·R- 없이 1040처럼도 부름 → 다른 형번과 겹치지 않을 때만 그 번호도 이름으로
+var SPEC_NMB_BARE = null;
+function specNmbBare(t) {
+  var m = String(t).match(/^[LR]-([0-9]{3,4})$/);
+  if (!m) return null;
+  if (!SPEC_NMB_BARE) {
+    var used = {};
+    (typeof SPEC_DATA !== "undefined" ? SPEC_DATA : []).forEach(function (r) {
+      used[specNorm(r.m)] = 1;
+      String(r.m).split(" · ").forEach(function (x) { used[specNorm(x)] = 1; });
+    });
+    SPEC_NMB_BARE = used;
+  }
+  return SPEC_NMB_BARE[m[1]] ? null : m[1];
+}
+// 한 줄의 이름들(정규화) + NMB 번호
+function specTokKeys(r) {
+  var k = [];
+  String(r.m).split(" · ").forEach(function (t) {
+    var x = specNorm(t); if (k.indexOf(x) < 0) k.push(x);
+    if (r.p === "miniature_ball.html") { var b = specNmbBare(t); if (b && k.indexOf(b) < 0) k.push(b); }
+  });
+  return k;
+}
+
 // 미니어처 볼 베어링 변형 형번
+
 //  플랜지형: NSK F681·MF63(MR→MF) · NMB LF-630·RF-830(L-→LF-, R-→RF-) · NTN FL693 → 기본 줄(FD가 있는 줄만), 두께 = B1(플랜지형 폭)
 //  실드형: 681ZZ처럼 실드·실 기호가 붙고 기본 줄에 B1이 따로 있으면 두께 = B1
 function specMiniVariant(rows, q) {
   var a = String(q == null ? "" : q).trim().toUpperCase();
   if (!a) return null;
+  // 스테인리스 표기(SMR104ZZ · S684ZZ · SS684 · NMB DDL-1040ZZ · SR4ZZ): 앞의 S·SS·DD를 떼고 같은 치수 줄로
+  var sm = a.match(/^(SS|DD|S)[ ]*-?[ ]*((?:MR|MF|LF-|RF-|L-|R-|FL|F|R)?[ ]*-?[ ]*[0-9].*)$/);
+  if (sm && !arguments[2]) {
+    var inner = specFindModel(rows, sm[2]).filter(function (r) { return r.p === "miniature_ball.html"; });
+    if (!inner.length) return null;
+    return inner.map(function (r) {
+      var o = {}; for (var k in r) if (k !== "__n") o[k] = r[k];
+      var mm = String(r.m).match(/^.*? [(]= (.*)[)]$/);
+      o.m = a + " (= " + (mm ? mm[1] : r.m) + " · 스테인리스)";
+      return o;
+    });
+  }
   var st = specStripSuffix(a), base = st ? st.base.trim() : a, sfx = st ? st.sfx : "";
   var core = null, flange = false, m;
   if ((m = base.match(/^FL\s*-?\s*(.+)$/))) { core = m[1]; flange = true; }
@@ -275,13 +313,18 @@ function specMiniVariant(rows, q) {
     return op.length ? op : null;
   }
   var cn0 = specNorm(core), out = [];
-  var mini = rows.filter(function (r) { return r.p === "miniature_ball.html" && String(r.m).split(" · ").some(function (t) { return specNorm(t) === cn0; }); });
+  var mini = rows.filter(function (r) { return r.p === "miniature_ball.html" && specTokKeys(r).indexOf(cn0) >= 0; });
   // 676ZZ → 676이 없으면 NSK 표기 676A처럼 끝에 A·X가 붙은 이름 (기본 검색과 같은 규칙)
   var cands = mini.length ? [cn0] : [cn0 + "A", cn0 + "X"];
+  // 인치 표처럼 ZZ 이름만 있는 줄: R4-2RS → R4ZZ 줄 (실형·실드형 폭이 같음)
+  if (!mini.length && !flange) {
+    var zz = rows.filter(function (r) { return r.p === "miniature_ball.html" && specTokKeys(r).indexOf(cn0 + "ZZ") >= 0; });
+    if (zz.length) return zz.map(function (r) { var o = {}; for (var k in r) if (k !== "__n") o[k] = r[k]; o.m = a + " (= " + r.m + ")"; return o; });
+  }
   rows.forEach(function (r) {
     if (r.p !== "miniature_ball.html" || r.w === undefined && !flange) return;
     if (flange && r.f === undefined) return;
-    var toks = String(r.m).split(" · ").map(specNorm);
+    var toks = specTokKeys(r);
     if (!cands.some(function (c) { return toks.indexOf(c) >= 0; })) return;
     var o = {};
     for (var k in r) if (k !== "__n") o[k] = r[k];
@@ -347,4 +390,4 @@ function specQueryVariants(q) {
 }
 
 // 서버(카카오 챗봇)에서 불러 쓸 때만 — 브라우저에서는 실행되지 않음
-if (typeof module !== "undefined" && module.exports) module.exports = { SPEC_DATA, PAGE_GROUP, GROUP_ORDER, specDedupe, specAlias, specNorm, specStripSuffix, specPackedSeal, specSameSize, specFindModel, specMiniVariant };
+if (typeof module !== "undefined" && module.exports) module.exports = { specTokKeys, SPEC_DATA, PAGE_GROUP, GROUP_ORDER, specDedupe, specAlias, specNorm, specStripSuffix, specPackedSeal, specSameSize, specFindModel, specMiniVariant };
