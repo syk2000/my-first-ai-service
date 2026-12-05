@@ -575,6 +575,15 @@ function answer(utterance, blockName) {
       }
     }
   }
+  // 메이커 고유 기호(7204BEP · 22210E · 23122CC/W33 · FAG6204 · 61804) → 기본 형번 (홈페이지 규격 찾기와 같은 규칙)
+  if (query.kind === "model" && !miniV && !typed && !rows.some((r) => isName(r, norm(cleaned)))) {
+    const mk = load().specMakerBase(load().SPEC_DATA, cleaned);
+    if (mk) {
+      rows = dedupe(mk.rows);
+      typed = { base: mk.base, full: cleaned.trim() };
+      note = (mk.sfx ? `'${cleaned}'에서 메이커 기호 ${mk.sfx}를 떼고 ${mk.base} 규격을 보여드려요.` : `'${cleaned}'는 ${mk.base}와 같은 규격이에요.`) + ` 견적·발주 양식에는 ${typed.full}로 들어가요.\n`;
+    }
+  }
   // 인발 슬리브: AH240/600 ↔ AHX240/600 처럼 X 유무만 다르게 적은 경우 (홈페이지 규격 찾기와 같은 규칙)
   if (query.kind === "model" && /^\s*AHX?\s*\d/i.test(cleaned) && !rows.some((r) => isName(r, norm(cleaned)))) {
     const sw = cleaned.replace(/^(\s*AH)(X?)/i, (m0, p, x) => p + (x ? "" : "X"));
