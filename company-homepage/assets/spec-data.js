@@ -162,6 +162,8 @@ var SPEC_ALIAS_RULES = [
   [/(^|[^A-Za-z0-9])MH\s*-?\s*(3\/8|1\/2|3\/4|1)(?![\d\/.])/gi, "$1MHS $2"],
   [/(^|[^A-Za-z0-9])KM\s*-?\s*(\d+)(?![\d.])/gi, "$1AN $2"],
   [/(^|[^A-Za-z0-9])(SF|SL|SM|SH|SB|SG|SY|SU|SR)\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)(?![\d.])/gi, "$1$2 $3×$4"],
+  // E형 멈춤링 SE04 · SE 4 → ETW-4 (E04처럼 앞에 0을 붙인 것은 아래 규칙 뒤 0 무시 비교로)
+  [/^\s*SE\s*-?\s*(\d+(?:\.\d+)?)\s*$/gi, "ETW-$1"],
   [/(^-?|[^A-Za-z0-9\-]|[^A-Za-z]-)E\s*(?:형\s*)?(?:링|-?\s*RING|멈춤링|스냅링)?\s*-?\s*(\d+(?:\.\d+)?)(?![\d.])/gi, "$1ETW-$2"]
 ];
 
@@ -228,6 +230,8 @@ function specMakerBase(rows, q) {
 }
 
 var SPEC_BRAND_RE = /(^|\s)(NACHI|SKF|NSK|NTN|FAG|KOYO|JTEKT|NMB|MINEBEA|IKO|THK|HIWIN|TIMKEN|INA|SCHAEFFLER|KBC|ILJIN|ASAHI|FYH|EZO|KYK|NOK|SNR|ZWZ|HRB|일진|나치)(?=\s|$)/gi;
+// 글자 바로 뒤에 오는 숫자의 앞자리 0을 뗀 비교용 키 (ETW04 → ETW4, AN02 → AN2 / 0.8처럼 소수는 그대로)
+function specLoose(x) { return String(x).replace(/([A-Z])0+(?=[0-9])/g, "$1"); }
 function specFindModel(rows, q, alt) {
   var a = specAlias(q).trim();
   var n = specNorm(a);
@@ -252,6 +256,17 @@ function specFindModel(rows, q, alt) {
     if (rk === 0) { exact = true; if (lit(r.m) === la || String(r.m).split(" · ").some(function (t) { return lit(t) === la; })) rk = -0.5; }  // 띄어쓰기만 다른 똑같은 표기(R14ZZ)가 정규화로만 같은 표기(R1-4ZZ)보다 앞
     if (rk > -1) scored.push([rk, i, r]);
   });
+  // 글자 뒤 숫자의 앞자리 0은 무시하고 비교 (E04 = E4 = ETW-4, AN2 = AN 02, HF406 = HF0406) — 띄어쓰기·하이픈은 specNorm에서 이미 무시
+  if (!exact) {
+    var ln = specLoose(n);
+    rows.forEach(function (r, i) {
+      if (keys(r).some(function (x) { return specLoose(x) === ln; })) {
+        exact = true;
+        var e = scored.filter(function (s) { return s[2] === r; })[0];
+        if (e) e[0] = 0; else scored.push([0, i, r]);
+      }
+    });
+  }
   var st0 = null;
   if (!exact) {
     var st = st0 = specStripSuffix(a);
@@ -446,4 +461,4 @@ function specQueryVariants(q) {
 }
 
 // 서버(카카오 챗봇)에서 불러 쓸 때만 — 브라우저에서는 실행되지 않음
-if (typeof module !== "undefined" && module.exports) module.exports = { specMakerBase, specTokKeys, SPEC_DATA, PAGE_GROUP, GROUP_ORDER, specDedupe, specAlias, specNorm, specStripSuffix, specPackedSeal, specSameSize, specFindModel, specMiniVariant };
+if (typeof module !== "undefined" && module.exports) module.exports = { specLoose, specMakerBase, specTokKeys, SPEC_DATA, PAGE_GROUP, GROUP_ORDER, specDedupe, specAlias, specNorm, specStripSuffix, specPackedSeal, specSameSize, specFindModel, specMiniVariant };

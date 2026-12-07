@@ -556,6 +556,12 @@ function answer(utterance, blockName) {
   // "6205ZZ", "6205-2RS"처럼 실드·틈새 표기가 붙어 정확한 형번이 없으면 표기를 떼고 기본 형번으로 찾음
   let typed = null;
   // 미니어처 플랜지형(F681ZZ · MF63 · LF-630 · FL693)·실드형(681ZZ) → 기본 줄, 두께 B1 (홈페이지 규격 찾기와 같은 규칙)
+  // 글자 뒤 숫자의 앞자리 0은 무시하고 같은 형번으로 (E04 = ETW-4, AN2 = AN 02) — 홈페이지 규격 찾기와 같은 규칙
+  if (query.kind === "model" && /[A-Za-z]/.test(cleaned) && !rows.some((r) => isName(r, norm(cleaned)))) {
+    const lq = load().specLoose(norm(cleaned));
+    const lr = load().SPEC_DATA.filter((r) => (!cat || cat[1].test(r.c)) && names(r).some((x) => load().specLoose(x) === lq));
+    if (lr.length) rows = dedupe(lr);
+  }
   let miniV = null;
   const litU = (x) => String(x || "").toUpperCase().replace(/\s+/g, "");
   if (query.kind === "model" && !rows.some((r) => [r.m, ...String(r.m).split(" · ")].some((t) => litU(t) === litU(cleaned)))) {
