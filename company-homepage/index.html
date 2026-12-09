@@ -562,7 +562,7 @@
     </div>
   </footer>
 
-<script src="assets/spec-data.js?v=20261207z1"></script>
+<script src="assets/spec-data.js?v=20261209q1"></script>
 <script src="i18n/common.dict.js?v=20261115dx"></script>
 <script src="i18n/pages/index.dict.js?v=20261123sl"></script>
 <script src="i18n.js?v=20261025a"></script>
@@ -636,10 +636,11 @@
     if (typeParam && GROUP_ORDER.includes(typeParam)) fType.value = typeParam;
     updateFieldLabels();
 
-    function matchNum(value, input) {
+    const EXACT_TOL = 0.001;
+    function matchNum(value, input, tol) {
       if (input === null) return true;
       if (value === null || value === undefined) return false;
-      return Math.abs(value - input) < TOLERANCE;
+      return Math.abs(value - input) < (tol === undefined ? TOLERANCE : tol);
     }
 
     function renderResults() {
@@ -656,13 +657,27 @@
 
       // 형번은 띄어쓰기·하이픈·×/x·실드 기호(ZZ·2RS·UU …) 차이를 무시하고 찾음 — 챗봇과 같은 규칙(spec-data.js specFindModel)
       const byName = name ? specFindModel(SPEC_DATA, fName.value.trim(), trModel) : SPEC_DATA;
-      const rows = specDedupe(byName.filter((item) => {
+      // 치수는 정확히 맞는 규격을 먼저 찾고, 없을 때만 가까운 규격(±0.5mm)을 안내와 함께 보여줌
+      const pick = (list, dd, oo, hh, tol) => specDedupe(list.filter((item) => {
         if (type && PAGE_GROUP[item.p] !== type) return false;
-        if (!matchNum(item.d, d)) return false;
-        if (!matchNum(item.D, od)) return false;
-        if (!matchNum(item.h, h)) return false;
+        if (!matchNum(item.d, dd, tol)) return false;
+        if (!matchNum(item.D, oo, tol)) return false;
+        if (!matchNum(item.h, hh, tol)) return false;
         return true;
       }));
+      let rows = pick(byName, d, od, h, EXACT_TOL);
+      let finderNote = "";
+      const hasDim = d !== null || od !== null || h !== null;
+      // 형번 칸에 숫자만 넣고 치수를 한 칸씩 밀려 쓴 경우(형번 21 · d 35 · D 8 → 21×35×8) 치수로 다시 찾음
+      const nameNum = /^\d+(\.\d+)?$/.test(fName.value.trim()) ? Number(fName.value.trim()) : null;
+      if (rows.length === 0 && nameNum !== null && h === null && (d !== null || od !== null)) {
+        const alt = pick(SPEC_DATA, nameNum, d, od, EXACT_TOL);
+        if (alt.length) { rows = alt; finderNote = tr("입력하신 숫자를 내경·외경·두께 순서로 바꿔 찾았습니다."); }
+      }
+      if (rows.length === 0 && hasDim) {
+        rows = pick(byName, d, od, h, TOLERANCE);
+        if (rows.length) finderNote = tr("정확히 일치하는 규격이 없어 가까운 규격(±0.5mm)을 보여드립니다.");
+      }
 
       if (rows.length === 0) {
         finderResults.innerHTML = `<p class="no-result">${tr("조건에 맞는 규격을 찾지 못했습니다. 담당자에게 견적 문의를 남겨주시면 확인해드립니다.")}</p>`;
@@ -707,6 +722,7 @@
         </table>
         ${moreNote}
       `;
+      if (finderNote) finderResults.insertAdjacentHTML("afterbegin", `<p class="finder-tip" style="color: var(--accent); font-weight: 600;">※ ${finderNote}</p>`);
     }
 
     fType.addEventListener("input", updateFieldLabels);
