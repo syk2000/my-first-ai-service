@@ -109,6 +109,13 @@ var SPEC_ALIAS_RULES = [
   [/^\s*FCC\s*-?\s*(20[4-9]|21[0-2])\s*$/i, function (all, n) { return n === "204" ? "SAFCC201" : "SAFCC" + n; }],
   // 프레스 하우징 호칭 LP·LF·PFL·PF 203(JIB 카탈로그) = SA·SB 201~203 공용 하우징 → 201 행
   [/^\s*(LP|LF|PFL|PF)\s*-?\s*203\s*$/i, function (all, p) { return "SA" + p.toUpperCase() + "201"; }],
+  // 스러스트 원통 롤러 ISO 번호 → NTN 표기(사이트 표): 89308 = 40TMP93, 81112 = 60TMP11 (내경 = 번호×5, 표에 있는 것만)
+  //   니들 케이지·내륜 81212 처럼 같은 번호가 이미 표에 있으면 그대로 둠
+  [/^\s*K?(811|812|814|893|894|874)(\d\d)\s*(?:M|TN|TV|J)?\s*$/i, function (all, s, c) {
+    var n = parseInt(c, 10), t = (n * 5) + "TMP" + s.slice(1), iso = s + c;
+    if (n < 4 || SPEC_DATA.some(function (r) { return String(r.m).split(/[\s·,()\/]+/).indexOf(iso) >= 0; })) return all;
+    return SPEC_DATA.some(function (r) { return r.m === t; }) ? t : all;
+  }],
   // 유니트 202·203(·204)은 201과 하우징 공용 — 표의 201 행(내경 12~17.5 또는 12~20)으로 안내
   [/^\s*(UCF|UCT|UCHA|HCP|SAFCC)\s*-?\s*20[2-4]\s*$/i, function (all, p) { return p.toUpperCase() + "201"; }],
   [/^\s*(UCP|SALP|SBLP|SALF|SBLF|SAPF|SBPF|SAPFL|SBPFL|SAPP|SBPP)\s*-?\s*20[23]\s*$/i, function (all, p) { return p.toUpperCase() + "201"; }],
