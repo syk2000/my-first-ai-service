@@ -3208,6 +3208,7 @@ table.spec-table th { color: #4b5873; }
 #angular-contact-ball .tab-cards .cat-tab-btn::before { background-image: url("assets/cards/pc_angular_contact_ball.webp?v=3"); }
 #taper-roller-inch .tab-cards .cat-tab-btn::before { background-image: url("assets/cards/pc_taper_roller.webp?v=3"); }
 #four-point-contact-ball .tab-cards .cat-tab-btn::before { display: none; }
+#double-row-deep-groove .tab-cards .cat-tab-btn::before { display: none; }
 #hah-sleeve-ah24 .tab-cards .cat-tab-btn::before { background-image: url("assets/cards/ah_sleeve.webp?v=1"); }
 #double-row-angular-contact .tab-cards .cat-tab-btn::before { background-image: url("assets/cards/pc_double_row_angular_contact.webp?v=3"); }
 #double-direction-thrust-ball .tab-cards .cat-tab-btn::before { background-image: url("assets/cards/pc_double_direction_thrust_ball.webp?v=10"); }
