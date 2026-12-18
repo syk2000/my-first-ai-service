@@ -100,6 +100,12 @@ var SPEC_ALIAS_RULES = [
   [/^오일씰 (\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)\s*$/g, "오일씰 $1×$2"],
   // 인치 스러스트 볼 베어링: "스러스트 1/2" · "스러스트 볼 베어링 1-1/4 인치" · "thrust 2 inch" → 표의 형번 1/2" (분수 또는 한 자리 정수만)
   [/^\s*(?:스러스트|THRUST)(?:\s*볼|\s*BALL)?(?:\s*베어링|\s*BEARINGS?)?\s*(\d(?:-\d+\/\d+)?|\d+\/\d+)\s*(?:"|인치|INCH(?:ES)?)?\s*$/i, '$1"'],
+  // 니들 내륜 메이커 기호 바꿔 찾기: IR·LR·JR·FIR·IRT·LRT + 붙여 쓴 d·D·B(657225) → 표의 "LRT 657225" 또는 "IR 657225" (같은 숫자가 표에 있을 때만)
+  [/^\s*(IRT|LRT|IR|LR|JR|FIR)\s*-?\s*(\d{5,9})\s*$/i, function (all, p, n) {
+    var c = ["LRT " + n, "IR " + n], hit = null;
+    c.some(function (x) { return SPEC_DATA.some(function (r) { if (r.p === "needle_inner_ring.html" && (r.m === x || String(r.m).indexOf(x + " ") === 0)) { hit = x; return true; } return false; }); });
+    return hit || all;
+  }],
   // TOYO 유니버설 조인트 번호 → 표의 KOJIN 형번(KOJIN 카탈로그의 TOYO 대응) 또는 GMB 형번(TOYO T○-1NN = GMB GU○-NN 규칙, 표에 있는 것만)
   [/^\s*(T(?:A|N|T|M|MZ|IS|D|H|S|SR|U|K)|KN)\s*-?\s*(\d{3,4}S?)\s*$/i, function (all, a, n) {
     var K = {"TIS159":"KUJ-001","TMZ107":"KUJ-003","TMZ109":"KUJ-006","TA108":"KUJ-007","TM173":"KUJ-008","TK2780":"KUJ-009","TMZ103":"KUJ-011","TMZ108":"KUJ-012","TM171":"KUJ-016","TM180":"KUJ-017","TM183":"KUJ-018","TA111":"KUJ-019","TA112":"KUJ-020","TIS167":"KUJ-023","TIS155":"KUJ-024","TU1210":"KUJ-026","TM193":"KUJ-027","KN129S":"KUJ-030","TU1242":"KUJ-031"};
