@@ -523,7 +523,7 @@
     transition: border-color 0.15s ease;
   }
 
-  .brand-chip:hover,
+  a.brand-chip:hover,
   .brand-chip:focus-visible {
     border-color: var(--accent);
   }
@@ -1419,7 +1419,7 @@
     transition: border-color 0.15s ease, transform 0.15s ease;
   }
 
-  .partner-slot:hover,
+  a.partner-slot:hover,
   .partner-slot:focus-visible {
     border-color: var(--accent);
     transform: translateY(-2px);
@@ -2206,7 +2206,7 @@
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.25);
   }
-  .partner-strip .partner-slot:hover { border-color: #ffffff; }
+  .partner-strip a.partner-slot:hover { border-color: #ffffff; }
   .partner-strip .partner-slot .brand-tag { color: #ffd59a; }
 
 /* 회사소개 인사말: 읽기 편한 줄 길이 + 오른쪽 서명 */
