@@ -438,6 +438,15 @@ function seriesCardTabs(rootId, inputId) {
   var saved = null;
   try { saved = sessionStorage.getItem(STORAGE_KEY); } catch (e) {}
   if (saved && btns.some(function (b) { return b.getAttribute('data-tab') === saved; })) current = saved;
+  // 견적 목록의 품번 링크(#pick=형번)로 들어오면 그 형번이 있는 탭을 엶(스크롤·표시는 위쪽 공통 코드)
+  if (location.hash.indexOf('#pick=') === 0) {
+    var model = decodeURIComponent(location.hash.slice(6));
+    var tds = Array.prototype.slice.call(root.querySelectorAll('.cat-tab-panel table.spec-table tbody td'));
+    var txt = function (td) { return td.textContent.replace(/\s+/g, ' ').trim(); };
+    var hit = tds.filter(function (td) { return txt(td) === model; })[0] || tds.filter(function (td) { return txt(td).indexOf(model + ' ') === 0; })[0];
+    var panel = hit && hit.closest('.cat-tab-panel');
+    if (panel && btnFor(panel)) current = panel.getAttribute('data-panel');
+  }
   showTab();
   root.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('input[id$="Filter"]')) sync(); });
   // 일반 / K형 전환 버튼(.kmode-bar) — 검색 중(k-searching)에는 두 표를 모두 보여 줌. 배치는 styles.css
