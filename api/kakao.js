@@ -155,7 +155,7 @@ function searchUrl(query) {
     p.set("D", query.D);
     if (query.h !== null) p.set("h", query.h);
   } else p.set("name", query.q);
-  return SITE + "search-product.html?" + p.toString();
+  return SITE + "index.html?" + p.toString() + "#finder";
 }
 
 const QUICK = [

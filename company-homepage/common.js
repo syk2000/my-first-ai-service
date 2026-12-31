@@ -490,7 +490,7 @@ function seriesCardTabs(rootId, inputId) {
       flush(finder ? finderQuery() : String(el.value || "").trim(), finder ? document.getElementById("finderResults") : null);
     }, 1500);
   });
-  // 다른 화면에서 검색값을 달고 넘어온 경우(search-product.html?name=…)
+  // 다른 화면에서 검색값을 달고 넘어온 경우(index.html?name=…#finder)
   if (document.getElementById("finderResults") && /[?&](name|d|D|h)=/.test(location.search)) {
     setTimeout(function () { flush(finderQuery(), document.getElementById("finderResults")); }, 1200);
   }
