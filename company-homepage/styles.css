@@ -3359,3 +3359,10 @@ h3.notice-anchor-h { margin: 30px 0 12px; font-size: 19px; scroll-margin-top: 13
 .unit-btn.active { background: var(--accent); color: #fff; font-weight: 700; }
 .unit-inch-on .unit-mm, :not(.unit-inch-on) > .unit-inch { display: none; }
 .unit-searching .unit-mm, .unit-searching .unit-inch { display: block !important; }
+
+/* 상단 줄(PC): 로고 · 메뉴 3개 · 문의 버튼 · 언어 버튼을 한 줄에 똑같은 간격으로 놓음 */
+@media (min-width: 881px) {
+  .header-row > nav.main-nav, .header-row > .header-actions { display: contents; }
+  .header-row .nav-item { display: flex; align-items: center; }
+  .header-row .nav-caret { margin-right: -4px; }
+}
