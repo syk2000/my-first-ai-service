@@ -25,7 +25,8 @@ const norm = (s) => load().specNorm(s);
 // 메시지를 형번 검색 또는 치수 검색으로 해석
 function parse(text) {
   const t = text.trim().replace(/[×xX*＊]/g, " ").replace(/,/g, " ");
-  const nums = t.split(/\s+/).filter(Boolean);
+  // 두께를 "6/6.5"처럼 두 값으로 적은 오일씰은 앞 값으로 찾음
+  const nums = t.split(/\s+/).filter(Boolean).map((n, i) => (i === 2 ? n.replace(/^(\d+(?:\.\d+)?)\/\d+(?:\.\d+)?$/, "$1") : n));
   if (nums.length >= 2 && nums.length <= 3 && nums.every((n) => /^\d+(\.\d+)?$/.test(n))) {
     const [d, D, h] = nums.map(Number);
     return { kind: "dim", d, D, h: h === undefined ? null : h };
@@ -47,9 +48,10 @@ const isName = (r, x) => names(r).includes(x);
 function search(query) {
   const { SPEC_DATA } = load();
   const near = (v, x) => x === null || (v !== null && v !== undefined && Math.abs(v - x) < TOLERANCE);
+  const offH = (r) => (query.h == null || r.h == null ? 0 : Math.min(Math.abs(r.h - query.h), r.h2 === undefined ? 9 : Math.abs(r.h2 - query.h)));
   if (query.kind === "dim") {
-    return SPEC_DATA.filter((r) => near(r.d, query.d) && near(r.D, query.D) && near(r.h, query.h))
-      .sort((a, b) => groupRank(a) - groupRank(b));
+    return SPEC_DATA.filter((r) => near(r.d, query.d) && near(r.D, query.D) && (near(r.h, query.h) || (r.h2 !== undefined && near(r.h2, query.h))))
+      .sort((a, b) => groupRank(a) - groupRank(b) || offH(a) - offH(b)); // 같은 분류 안에서는 두께가 더 가까운 것부터
   }
   const q = norm(query.q);
   if (!q) return [];
@@ -135,7 +137,7 @@ function approx(query) {
   if (query.kind === "dim") {
     const rel = (v, x) => (x === null ? 0 : v === null || v === undefined ? 9 : Math.abs(v - x) / Math.max(x, 1));
     return dedupe(SPEC_DATA.filter((r) => r.d != null && r.D != null)
-      .map((r) => ({ r, s: rel(r.d, query.d) + rel(r.D, query.D) + rel(r.h, query.h) }))
+      .map((r) => ({ r, s: rel(r.d, query.d) + rel(r.D, query.D) + Math.min(rel(r.h, query.h), r.h2 === undefined ? 9 : rel(r.h2, query.h)) }))
       .filter((x) => x.s < 0.6)
       .sort((a, b) => a.s - b.s || groupRank(a.r) - groupRank(b.r))
       .slice(0, 40).map((x) => x.r));
@@ -599,7 +601,7 @@ function answer(utterance, blockName) {
   // 미니어처 볼 베어링처럼 메이커별 형번을 한 줄에 적은 표는 같은 줄의 다른 메이커 형번도 함께 (676A = MR106 = L-1060)
   if (query.kind === "model" && rows.length && !miniV) rows = dedupe(load().specSameSize(load().SPEC_DATA, rows));
   if (sealType && rows.length) {
-    const r = rows[0], dims = `${r.d}×${r.D}×${r.h}`;
+    const r = rows[0], dims = `${r.d}×${r.D}×${load().specH(r)}`;
     typed = { base: `오일씰 ${dims}`, full: `오일씰 ${sealType} ${dims}` };
     note = `오일씰 ${dims} 규격이 있어요. 견적·발주 양식에는 ${sealType} 형식으로 들어가요.\n`;
   }
@@ -658,10 +660,10 @@ function showResults(rows, query, note, q, isApprox, typed, qty) {
   const seen = {};
   rows = rows.flatMap((r) => {
     if (r.c !== "오일씰") return [r];
-    const key = [r.d, r.D, r.h].join("|");
+    const key = [r.d, r.D, load().specH(r)].join("|");
     if (seen[key]) return [];
     seen[key] = 1;
-    return [Object.assign({}, r, { m: `오일씰 ${r.d}×${r.D}×${r.h}`, p: "oilseal_types.html", alts: [], seal: true })];
+    return [Object.assign({}, r, { m: `오일씰 ${r.d}×${r.D}×${load().specH(r)}`, p: "oilseal_types.html", alts: [], seal: true })];
   });
   const cards = rows.slice(0, MAX_CARDS).map((r) => {
     // 손님이 "6205ZZ"처럼 실드까지 적었으면 그 형번 그대로 양식에 넣음
@@ -671,7 +673,7 @@ function showResults(rows, query, note, q, isApprox, typed, qty) {
     return {
       title: name.slice(0, 50),
       description: (r.seal
-        ? `오일씰\nd ${fmt(r.d)} · D ${fmt(r.D)} · H ${fmt(r.h)} (mm)\n등록된 규격이 있어요.`
+        ? `오일씰\nd ${fmt(r.d)} · D ${fmt(r.D)} · H ${r.h2 === undefined ? fmt(r.h) : load().specH(r)} (mm)\n등록된 규격이 있어요.`
         : `${r.c}${dimText(r) ? "\n" + dimText(r) + " (mm)" : ""}` + (r.q ? " · 비표준 길이(재고 문의)" : "") + (String(r.m).match(/\(=.*\)\s*$/) || [""]).map((a) => (a ? "\n" + a.trim() : ""))[0] +
           r.alts.map((a) => "\n" + a).join("")).slice(0, 230),
       // 카드에서 바로 견적·발주, 상세 보기는 홈페이지 규격 페이지

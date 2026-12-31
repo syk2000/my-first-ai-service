@@ -561,7 +561,7 @@
     </div>
   </footer>
 
-<script src="assets/spec-data.js?v=20261229s1"></script>
+<script src="assets/spec-data.js?v=20261231u1"></script>
 <script src="i18n/common.dict.js?v=20261231s1"></script>
 <script src="i18n/pages/index.dict.js?v=20261222b1"></script>
 <script src="i18n.js?v=20261025a"></script>
@@ -661,7 +661,7 @@
         if (type && PAGE_GROUP[item.p] !== type) return false;
         if (!matchNum(item.d, dd, tol)) return false;
         if (!matchNum(item.D, oo, tol)) return false;
-        if (!matchNum(item.h, hh, tol)) return false;
+        if (!matchNum(item.h, hh, tol) && !(item.h2 !== undefined && matchNum(item.h2, hh, tol))) return false;
         return true;
       }));
       let rows = pick(byName, d, od, h, EXACT_TOL);
@@ -692,7 +692,7 @@
               <td>${trModel(item.m)}${item.n ? `<span class="stock-ask" style="display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); white-space: nowrap;">${tr("비표준 · 문의 필요")}</span>` : item.q ? `<span class="stock-ask" style="display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); white-space: nowrap;">${tr("재고 문의")}</span>` : ""}</td>
               <td>${item.d ?? "-"}</td>
               <td>${item.D ?? "-"}</td>
-              <td>${item.h ?? "-"}</td>
+              <td>${specH(item) ?? "-"}</td>
               <td class="quote-cell"><button type="button" class="quote-add">${tr("담기")}</button></td>
             </tr>`
         )
