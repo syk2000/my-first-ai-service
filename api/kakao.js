@@ -48,6 +48,8 @@ const isName = (r, x) => names(r).includes(x);
 // 패킹 형번 글자(IDI · KUS · T605 · D-6 …) + 치수("KOS 40 55 10", "U패킹 KUS 40*50*8") — 그 형번 안에서 치수로 찾음
 // PCS는 오일씰 형식 이름이기도 해서 아래 오일씰 규칙에 맡김(SCB는 더스트씰 표에 그 치수가 없을 때만)
 // 글자 없이 "U패킹 40 50 8"이면 패킹 전체에서 치수로. 해당하지 않으면 null
+// 앞에 붙는 오일씰 형식("TC 25*52*7") — MG1 25·S2 25는 메카니컬 씰 MG1·S2라서 제외
+const SEAL_TYPE_RE = /^(TCV|TCN|TCS|TC|SC|TB|SB|VC|VB|TA|SA|MG(?!1(?:[\s\-\/]|$))|SM|DM|DA|DC|PCS|SCB|S(?!2(?:[\s\-\/]|$))|D|V)[\s\-]*(?=\d)/i;
 const isPack = (r) => /^(u_packing|packing_)/.test(r.p);
 function packQuery(s) {
   const word = /(우레탄|고무|인치)?\s*[UＵ유]?\s*-?\s*패킹\s*/i;
@@ -521,7 +523,7 @@ function answer(utterance, blockName) {
   // "25 37 6/6.5", "TC 25-37-6/6.5", "GA 10 16 3/4.5"처럼 두께를 두 값으로 적은 규격은 바로 그 규격으로
   const two = dedupe(load().specTwoThick(load().SPEC_DATA, /씰|리데나|seal/i.test(u) && !/[A-Za-z]/.test(work) ? "씰 " + work : work));
   if (two.length) {
-    const st = (work.match(/^(TCV|TCN|TCS|TC|SC|TB|SB|VC|VB|TA|SA|MG|SM|DM|DA|DC|S|D|V)(?=[\s\-]*\d)/i) || [""])[0].toUpperCase();
+    const st = (work.match(SEAL_TYPE_RE) || ["", ""])[1].toUpperCase();
     const nm = cardName(two[0]), tt = st && two[0].c === "오일씰" ? { base: nm, full: nm.replace("오일씰 ", "오일씰 " + st + " ") } : null;
     return showResults(two, { kind: "model", q: work }, tt ? `${nm} 규격이 있어요. 견적·발주 양식에는 ${st} 형식으로 들어가요.\n` : "", work, false, tt, qty);
   }
@@ -530,7 +532,7 @@ function answer(utterance, blockName) {
   // "TC 25*52*7"처럼 오일씰 형식 + 치수 — 홈페이지 오일씰 표는 형식 구분이 없으므로 형식은 떼고 오일씰 안에서 치수로 찾고,
   // 견적·발주 양식에는 손님이 적은 형식을 그대로 넣음
   let sealType = null;
-  const sm = work.match(/^(TCV|TCN|TCS|TC|SC|TB|SB|VC|VB|TA|SA|MG(?!1(?:[\s\-\/]|$))|SM|DM|DA|PCS|SCB|S(?!2(?:[\s\-\/]|$))|D|V)\s*(?=\d)/i);  // MG1 25·S2 25 = 메카니컬 씰 MG1·S2
+  const sm = work.match(SEAL_TYPE_RE);
   if (sm && /^\d+(\.\d+)?([\s×xX*]+\d+(\.\d+)?){1,2}(\/\d+(\.\d+)?)?$/.test(work.slice(sm[0].length).trim())) {
     sealType = sm[1].toUpperCase();
     work = work.slice(sm[0].length).trim();

@@ -3169,12 +3169,9 @@ table.spec-table th { color: #4b5873; }
 #ball-screw-support .tab-cards .cat-tab-btn[data-tab="bsb"]::before { background-image: url("assets/cards/bss_bsb.webp?v=1"); }
 
 /* 이미지 카드 탭 추가분(로드 엔드) */
-.cat-tabs.tab-cards.cols-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cat-tabs.tab-cards.cols-9 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 960px) { .cat-tabs.tab-cards.cols-9 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .cat-tabs.tab-cards.cols-9 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 960px) { .cat-tabs.tab-cards.cols-7 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 720px) { .cat-tabs.tab-cards.cols-7 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #rod-end .tab-cards .cat-tab-btn[data-tab="jf"]::before, #rod-end .tab-cards .cat-tab-btn[data-tab="phs"]::before { background-image: url("assets/cards/re_jf.webp?v=1"); }
 #rod-end .tab-cards .cat-tab-btn[data-tab="jm"]::before, #rod-end .tab-cards .cat-tab-btn[data-tab="pos"]::before { background-image: url("assets/cards/re_jm.webp?v=1"); }
 #rod-end .tab-cards .cat-tab-btn[data-tab="phsa"]::before { background-image: url("assets/cards/re_phsa.webp?v=1"); }
@@ -3366,3 +3363,17 @@ h3.notice-anchor-h { margin: 30px 0 12px; font-size: 19px; scroll-margin-top: 13
   .header-row .nav-item { display: flex; align-items: center; }
   .header-row .nav-caret { margin-right: -4px; }
 }
+
+/* 그림 없는 형번 탭 카드(U패킹 · 더스트씰) */
+.tab-cards.plain .cat-tab-btn::before { display: none; }
+.tab-cards.plain .cat-tab-btn { padding: 12px 16px; gap: 4px; }
+
+/* 유압씰 목록 — 나중에 추가한 카드 그림 */
+.img-cards .product-card[href="u_packing_rubber.html"]::before,
+.img-cards .product-card[href="u_packing_urethane.html"]::before,
+.img-cards .product-card[href="u_packing_inch.html"]::before,
+.img-cards .product-card[href="u_packing_urethane_rod.html"]::before,
+.img-cards .product-card[href="u_packing_urethane_piston.html"]::before { content: ""; display: block; width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--border); background: #fff url("assets/cards/pc_u_packing_urethane.webp?v=1") center / contain no-repeat; }
+.img-cards .product-card[href="u_packing_rubber.html"]::before { background-image: url("assets/cards/pc_u_packing_sky.webp?v=10"); }
+.img-cards .product-card[href="packing_dust_rubber.html"]::before { content: ""; display: block; width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--border); background: #fff url("assets/cards/pc_packing_sdr.webp?v=1") center / contain no-repeat; }
+.img-cards .product-card[href="packing_dust_urethane.html"]::before { content: ""; display: block; width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--border); background: #fff url("assets/cards/pc_packing_dust_urethane.webp?v=1") center / contain no-repeat; }
