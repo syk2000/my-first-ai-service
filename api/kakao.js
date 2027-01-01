@@ -45,6 +45,23 @@ function groupRank(r) {
 const names = (r) => [norm(r.m), ...load().specTokKeys(r).map(norm)];
 const isName = (r, x) => names(r).includes(x);
 
+// 패킹 형번 글자(IDI · KUS · T605 · D-6 …) + 치수("KOS 40 55 10", "U패킹 KUS 40*50*8") — 그 형번 안에서 치수로 찾음
+// PCS·SCB는 오일씰 형식 이름이기도 해서 아래 오일씰 규칙에 맡김
+// 글자 없이 "U패킹 40 50 8"이면 패킹 전체에서 치수로. 해당하지 않으면 null
+const isPack = (r) => /^(u_packing|packing_)/.test(r.p);
+function packQuery(s) {
+  const word = /(우레탄|고무|인치)?\s*[UＵ유]?\s*-?\s*패킹\s*/i;
+  const t = s.replace(word, " ").replace(/형(?=\s|\d|$)/g, " ").trim().toUpperCase();
+  const pre = [...new Set(load().SPEC_DATA.filter(isPack).map((r) => r.m.toUpperCase().split(/\s|-(?=\d{2})/)[0]))]
+    .filter((x) => /^[A-Z]/.test(x) && !/^(PCS|SCB)$/.test(x) && t.startsWith(x)).sort((a, b) => b.length - a.length)[0];
+  if (!pre && !word.test(s)) return null;
+  const rest = t.slice(pre ? pre.length : 0).replace(/^[\s-]+/, "").replace(/(\d)\s*-\s*(?=\d)/g, "$1 ");
+  const inPre = (r) => isPack(r) && (!pre || (r.m.toUpperCase().startsWith(pre) && !/^[A-Z]/.test(r.m.slice(pre.length))));
+  if (!rest && pre) return { dim: null, pre, rows: load().SPEC_DATA.filter(inPre) };
+  const dim = parse(rest);
+  return dim.kind === "dim" ? { dim, pre, rows: search(dim).filter(inPre) } : null;
+}
+
 function search(query) {
   const { SPEC_DATA } = load();
   const near = (v, x) => x === null || (v !== null && v !== undefined && Math.abs(v - x) < TOLERANCE);
@@ -500,6 +517,8 @@ function answer(utterance, blockName) {
   if (!catAll && (!work || !/[0-9a-z]/i.test(work) || work.replace(/\s+/g, "").length < 2 && !/^\d$/.test(work))) {
     return reply([text("찾으시는 형번이나 치수를 보내 주시면 바로 찾아드려요.\n예) 6205, UC205, 25 52 15\n\n담당자와 대화하시려면 채팅 입력창 아래 '상담 연결'을 눌러 주세요." + closedNote())]);
   }
+  const pack = packQuery(u.replace(/(\d)\s*(mm|㎜)/gi, "$1").replace(qm ? qm[0] : "", " ").trim()) || packQuery(work);
+  if (pack && pack.rows.length) return showResults(dedupe(pack.rows), pack.dim || { kind: "model", q: pack.pre }, "", pack.pre ? work : u, false, null, qty);
   // "TC 25*52*7"처럼 오일씰 형식 + 치수 — 홈페이지 오일씰 표는 형식 구분이 없으므로 형식은 떼고 오일씰 안에서 치수로 찾고,
   // 견적·발주 양식에는 손님이 적은 형식을 그대로 넣음
   let sealType = null;
@@ -547,7 +566,7 @@ function answer(utterance, blockName) {
   }
   // "6205 6206 6207"처럼 여러 형번을 한 번에 보내면 형번마다 찾아서 모아 보여줌
   // (숫자만 여러 개면 치수로 먼저 찾고, 치수로 없을 때 형번 여러 개로 봄)
-  if (!rows.length && cleaned.split(/[\s,]+/).filter(Boolean).length > 1) {
+  if (!rows.length && !(pack && pack.pre) && cleaned.split(/[\s,]+/).filter(Boolean).length > 1) {
     const parts = cleaned.split(/[\s,]+/).filter((p) => p.length >= 2);
     const found = parts.flatMap((p) => {
       const q = norm(p);
