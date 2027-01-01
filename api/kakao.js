@@ -26,7 +26,7 @@ const norm = (s) => load().specNorm(s);
 function parse(text) {
   const t = text.trim().replace(/[×xX*＊]/g, " ").replace(/,/g, " ");
   // 두께를 "6/6.5"처럼 두 값으로 적은 오일씰은 앞 값으로 찾음
-  const nums = t.split(/\s+/).filter(Boolean).map((n, i) => (i === 2 ? n.replace(/^(\d+(?:\.\d+)?)\/\d+(?:\.\d+)?$/, "$1") : n));
+  const nums = t.split(/\s+/).filter(Boolean).map((n, i) => (i === 2 ? n.replace(/^(\d+(?:\.\d+)?)(?:\/\d+(?:\.\d+)?)+$/, "$1") : n));
   if (nums.length >= 2 && nums.length <= 3 && nums.every((n) => /^\d+(\.\d+)?$/.test(n))) {
     const [d, D, h] = nums.map(Number);
     return { kind: "dim", d, D, h: h === undefined ? null : h };
@@ -46,17 +46,17 @@ const names = (r) => [norm(r.m), ...load().specTokKeys(r).map(norm)];
 const isName = (r, x) => names(r).includes(x);
 
 // 패킹 형번 글자(IDI · KUS · T605 · D-6 …) + 치수("KOS 40 55 10", "U패킹 KUS 40*50*8") — 그 형번 안에서 치수로 찾음
-// PCS·SCB는 오일씰 형식 이름이기도 해서 아래 오일씰 규칙에 맡김
+// PCS는 오일씰 형식 이름이기도 해서 아래 오일씰 규칙에 맡김(SCB는 더스트씰 표에 그 치수가 없을 때만)
 // 글자 없이 "U패킹 40 50 8"이면 패킹 전체에서 치수로. 해당하지 않으면 null
 const isPack = (r) => /^(u_packing|packing_)/.test(r.p);
 function packQuery(s) {
   const word = /(우레탄|고무|인치)?\s*[UＵ유]?\s*-?\s*패킹\s*/i;
   const t = s.replace(word, " ").replace(/형(?=\s|\d|$)/g, " ").trim().toUpperCase();
   const pre = [...new Set(load().SPEC_DATA.filter(isPack).map((r) => r.m.toUpperCase().split(/\s|-(?=\d{2})/)[0]))]
-    .filter((x) => /^[A-Z]/.test(x) && !/^(PCS|SCB)$/.test(x) && t.startsWith(x)).sort((a, b) => b.length - a.length)[0];
+    .filter((x) => /^[A-Z]/.test(x) && x !== "PCS" && t.startsWith(x)).sort((a, b) => b.length - a.length)[0];
   if (!pre && !word.test(s)) return null;
   const rest = t.slice(pre ? pre.length : 0).replace(/^[\s-]+/, "").replace(/(\d)\s*-\s*(?=\d)/g, "$1 ");
-  const inPre = (r) => isPack(r) && (!pre || (r.m.toUpperCase().startsWith(pre) && !/^[A-Z]/.test(r.m.slice(pre.length))));
+  const inPre = (r) => isPack(r) && (!pre || (r.m.toUpperCase().startsWith(pre) && !/^-?[A-Z]/i.test(r.m.slice(pre.length))));
   if (!rest && pre) return { dim: null, pre, rows: load().SPEC_DATA.filter(inPre) };
   const dim = parse(rest);
   return dim.kind === "dim" ? { dim, pre, rows: search(dim).filter(inPre) } : null;
@@ -65,10 +65,11 @@ function packQuery(s) {
 function search(query) {
   const { SPEC_DATA } = load();
   const near = (v, x) => x === null || (v !== null && v !== undefined && Math.abs(v - x) < TOLERANCE);
-  const offH = (r) => (query.h == null || r.h == null ? 0 : Math.min(Math.abs(r.h - query.h), r.h2 === undefined ? 9 : Math.abs(r.h2 - query.h)));
+  const offD = (r) => [[r.d, query.d], [r.D, query.D]].reduce((n, [v, x]) => n + (v == null || x == null ? 0 : Math.abs(v - x)), 0);
+  const offH = (r) => (query.h == null || r.h == null ? 0 : Math.min(...load().specHs(r).map((v) => Math.abs(v - query.h))));
   if (query.kind === "dim") {
-    return SPEC_DATA.filter((r) => near(r.d, query.d) && near(r.D, query.D) && (near(r.h, query.h) || (r.h2 !== undefined && near(r.h2, query.h))))
-      .sort((a, b) => groupRank(a) - groupRank(b) || offH(a) - offH(b)); // 같은 분류 안에서는 두께가 더 가까운 것부터
+    return SPEC_DATA.filter((r) => near(r.d, query.d) && near(r.D, query.D) && (near(r.h, query.h) || load().specHs(r).some((v) => near(v, query.h))))
+      .sort((a, b) => groupRank(a) - groupRank(b) || offD(a) + offH(a) - offD(b) - offH(b)); // 같은 분류 안에서는 치수가 더 가까운 것부터
   }
   const q = norm(query.q);
   if (!q) return [];
@@ -154,7 +155,7 @@ function approx(query) {
   if (query.kind === "dim") {
     const rel = (v, x) => (x === null ? 0 : v === null || v === undefined ? 9 : Math.abs(v - x) / Math.max(x, 1));
     return dedupe(SPEC_DATA.filter((r) => r.d != null && r.D != null)
-      .map((r) => ({ r, s: rel(r.d, query.d) + rel(r.D, query.D) + Math.min(rel(r.h, query.h), r.h2 === undefined ? 9 : rel(r.h2, query.h)) }))
+      .map((r) => ({ r, s: rel(r.d, query.d) + rel(r.D, query.D) + Math.min(rel(r.h, query.h), ...load().specHs(r).map((v) => rel(v, query.h))) }))
       .filter((x) => x.s < 0.6)
       .sort((a, b) => a.s - b.s || groupRank(a.r) - groupRank(b.r))
       .slice(0, 40).map((x) => x.r));
@@ -496,7 +497,7 @@ function answer(utterance, blockName) {
   // "6205 10개", "베어링 6205 재고 있나요?", "SKF 6205", "내경 25 외경 52", "25 52 15mm"처럼
   // 붙은 말·수량·브랜드·단위는 떼고 검색 (수량은 견적·발주 양식에 채워 줌)
   // 품목 이름이 함께 오면("스냅링 20", "오링 P20", "E링 5") 그 분류 안에서 찾음
-  const cat = CATEGORY_WORDS.find(([re]) => re.test(u));
+  const cat = CATEGORY_WORDS.find(([re]) => re.test(u)) || (/^\s*씰\s*\d/.test(u) ? [/씰/, /^오일씰$|리데나|더스트/, "씰"] : undefined);
   // 예전 카탈로그 표기(아답타·와샤·숫TP 등)를 지금 표기로 바꿔서 찾음
   let work = load().specAlias(u).replace(/[^\p{L}\p{N}\s\-\/.*×"'()#+,~]/gu, " ").replace(/(\d)\s*(mm|㎜)/gi, "$1");
   // "줄오링 3"은 아래에서 '오링'만 떼면 '줄 3'이 되므로 분류어를 먼저 뗌
@@ -517,13 +518,20 @@ function answer(utterance, blockName) {
   if (!catAll && (!work || !/[0-9a-z]/i.test(work) || work.replace(/\s+/g, "").length < 2 && !/^\d$/.test(work))) {
     return reply([text("찾으시는 형번이나 치수를 보내 주시면 바로 찾아드려요.\n예) 6205, UC205, 25 52 15\n\n담당자와 대화하시려면 채팅 입력창 아래 '상담 연결'을 눌러 주세요." + closedNote())]);
   }
+  // "25 37 6/6.5", "TC 25-37-6/6.5", "GA 10 16 3/4.5"처럼 두께를 두 값으로 적은 규격은 바로 그 규격으로
+  const two = dedupe(load().specTwoThick(load().SPEC_DATA, /씰|리데나|seal/i.test(u) && !/[A-Za-z]/.test(work) ? "씰 " + work : work));
+  if (two.length) {
+    const st = (work.match(/^(TCV|TCN|TCS|TC|SC|TB|SB|VC|VB|TA|SA|MG|SM|DM|DA|DC|S|D|V)(?=[\s\-]*\d)/i) || [""])[0].toUpperCase();
+    const nm = cardName(two[0]), tt = st && two[0].c === "오일씰" ? { base: nm, full: nm.replace("오일씰 ", "오일씰 " + st + " ") } : null;
+    return showResults(two, { kind: "model", q: work }, tt ? `${nm} 규격이 있어요. 견적·발주 양식에는 ${st} 형식으로 들어가요.\n` : "", work, false, tt, qty);
+  }
   const pack = packQuery(u.replace(/(\d)\s*(mm|㎜)/gi, "$1").replace(qm ? qm[0] : "", " ").trim()) || packQuery(work);
   if (pack && pack.rows.length) return showResults(dedupe(pack.rows), pack.dim || { kind: "model", q: pack.pre }, "", pack.pre ? work : u, false, null, qty);
   // "TC 25*52*7"처럼 오일씰 형식 + 치수 — 홈페이지 오일씰 표는 형식 구분이 없으므로 형식은 떼고 오일씰 안에서 치수로 찾고,
   // 견적·발주 양식에는 손님이 적은 형식을 그대로 넣음
   let sealType = null;
   const sm = work.match(/^(TCV|TCN|TCS|TC|SC|TB|SB|VC|VB|TA|SA|MG(?!1(?:[\s\-\/]|$))|SM|DM|DA|PCS|SCB|S(?!2(?:[\s\-\/]|$))|D|V)\s*(?=\d)/i);  // MG1 25·S2 25 = 메카니컬 씰 MG1·S2
-  if (sm && /^\d+(\.\d+)?([\s×xX*]+\d+(\.\d+)?){1,2}$/.test(work.slice(sm[0].length).trim())) {
+  if (sm && /^\d+(\.\d+)?([\s×xX*]+\d+(\.\d+)?){1,2}(\/\d+(\.\d+)?)?$/.test(work.slice(sm[0].length).trim())) {
     sealType = sm[1].toUpperCase();
     work = work.slice(sm[0].length).trim();
   }
@@ -664,7 +672,7 @@ function dimText(r) {
   if (r.c === "반달키") return `d0 ${fmt(r.d)} · h ${fmt(r.h)}`;
   if (r.c === "테이퍼 핀" || r.c === "평행 핀") return `d ${fmt(r.d)} · L ${fmt(r.h)}`;
   if (load().PAGE_GROUP[r.p] === "커플링") return `${r.d == null ? "" : `d ${fmt(r.d)} · `}A ${fmt(r.D)} · W ${fmt(r.h)}`;
-  return `d ${fmt(r.d)} · D ${fmt(r.D)} · ${load().PAGE_GROUP[r.p] === "베어링" ? "B" : "H"} ${fmt(r.h)}`;
+  return `d ${fmt(r.d)} · D ${fmt(r.D)} · ${load().PAGE_GROUP[r.p] === "베어링" ? "B" : "H"} ${fmt(load().specH(r))}`;
 }
 
 // 규격 카드 목록 — [견적 문의]·[발주 문의]·[상세 보기]
